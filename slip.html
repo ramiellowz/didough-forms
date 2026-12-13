@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>ใบสั่งขนม Little Didough</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;600&family=Sarabun:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #3B2A1E; --muted: #85705E; --line: #E2D5C7; --accent: #C8692D; --soft: #FBF6F0; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: #EFE8E0; color: var(--ink); font: 16px/1.5 'Sarabun', system-ui, sans-serif; }
+  .tools { max-width: 820px; margin: 0 auto; padding: 14px 16px 0; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .tools button { min-height: 46px; padding: 0 18px; border-radius: 12px; border: 1px solid var(--line); background: #fff; font: 600 16px 'Sarabun', sans-serif; color: var(--ink); }
+  .tools button.main { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .tools .hint { flex-basis: 100%; color: var(--muted); font-size: 13px; }
+  .page { max-width: 820px; margin: 14px auto 40px; background: #fff; border-radius: 6px; box-shadow: 0 2px 14px rgba(59,42,30,.12); padding: 40px 44px; }
+  .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; border-bottom: 3px solid var(--accent); padding-bottom: 14px; }
+  .brand { font: 500 14px 'Kanit', sans-serif; color: var(--accent); letter-spacing: .5px; }
+  h1 { font: 600 30px/1.2 'Kanit', sans-serif; margin: 2px 0 0; }
+  .to { color: var(--muted); margin-top: 2px; }
+  .no { text-align: right; }
+  .no .lbl { color: var(--muted); font-size: 13px; }
+  .no b { font: 600 22px 'Kanit', sans-serif; display: block; }
+  .st { display: inline-block; margin-top: 4px; font-size: 13px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); }
+  .meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 18px; margin: 18px 0 20px; }
+  .meta div span { display: block; color: var(--muted); font-size: 13px; }
+  .meta div b { font-size: 17px; }
+  .meta .due b { color: #B23A2E; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 13px; color: var(--muted); font-weight: 600; border-bottom: 2px solid var(--ink); padding: 8px 8px; }
+  td { border-bottom: 1px solid var(--line); padding: 10px 8px; font-size: 17px; vertical-align: middle; }
+  td.c, th.c { text-align: center; }
+  td.n, th.n { text-align: right; }
+  td.q { font-weight: 700; font-size: 20px; }
+  td.box { width: 96px; }
+  td.box i { display: block; height: 30px; border: 1px solid #BBA894; border-radius: 6px; }
+  tr.tot td { border-bottom: 0; font-weight: 700; padding-top: 12px; }
+  .note { margin-top: 16px; background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; }
+  .foot { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 28px; margin-top: 26px; }
+  .foot .f span { color: var(--muted); font-size: 13px; display: block; }
+  .foot .f i { display: block; border-bottom: 1px solid #9C8B7A; height: 30px; }
+  .foot .f b { display: block; font-size: 18px; min-height: 30px; padding-top: 4px; }
+  .test { margin-bottom: 14px; color: #B23A2E; font-weight: 700; border: 2px dashed #B23A2E; padding: 8px 12px; border-radius: 8px; text-align: center; }
+  .msg { max-width: 820px; margin: 60px auto; text-align: center; color: var(--muted); padding: 0 16px; }
+  @media (max-width: 640px) {
+    .page { padding: 22px 16px; margin: 10px 8px 30px; }
+    .meta { grid-template-columns: 1fr 1fr; }
+    h1 { font-size: 24px; }
+    td { font-size: 15px; padding: 9px 4px; } td.q { font-size: 18px; } td.box { width: 64px; }
+    th { padding: 8px 4px; }
+    .hide-sm { display: none; }
+  }
+  @page { size: A4; margin: 14mm; }
+  @media print {
+    html, body { background: #fff; }
+    .tools { display: none; }
+    .page { box-shadow: none; margin: 0; padding: 0; max-width: none; border-radius: 0; }
+    .hide-sm { display: table-cell; }
+  }
+</style>
+</head>
+<body>
+<div class="tools" id="tools" hidden>
+  <button class="main" id="print">พิมพ์</button>
+  <button id="pdf">ดาวน์โหลด PDF</button>
+  <div class="hint" id="hint">ถ้าเปิดในแอป LINE แล้วพิมพ์ไม่ได้ กดปุ่มมุมขวาบน เลือกเปิดในเบราว์เซอร์</div>
+</div>
+<div id="out"><div class="msg">กำลังโหลดใบออเดอร์…</div></div>
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbxMg3RDd-emU7PCk4jR8ayC2zxvv9sEKG16Y2O8sk_3ZAwYcRGaoTnxtAwsl4EBGqni/exec';
+const DOW = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
+const MON = ['ม.ค.', 'ก.พ.', 'มี.ค.', 'เม.ย.', 'พ.ค.', 'มิ.ย.', 'ก.ค.', 'ส.ค.', 'ก.ย.', 'ต.ค.', 'พ.ย.', 'ธ.ค.'];
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const p = new URLSearchParams(location.search);
+const id = p.get('id') || '', k = p.get('k') || '';
+let order = null;
+function day(d) { return DOW[d.getDay()] + ' ' + d.getDate() + ' ' + MON[d.getMonth()] + ' ' + (d.getFullYear() + 543); }
+function dayOf(ymd) { return ymd ? day(new Date(ymd + 'T12:00:00')) : ''; }
+function hm(d) { return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0'); }
+function fq(v) { const n = Number(v); if (!isFinite(n)) return ''; const w = Math.floor(n + 1e-9), f = Math.round((n - w) * 4); return f ? (w || '') + ['', '¼', '½', '¾'][f] : String(w); }
+async function call(extra) {
+  const r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ slip: true, id, k }, extra || {})) });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || 'โหลดไม่สำเร็จ');
+  return j.order;
+}
+function render(o) {
+  const due = o.due ? new Date(o.due) : null;
+  const lines = o.lines.filter((l) => l.ordered > 0);
+  const shipped = !!o.shippedAt;
+  const total = lines.reduce((a, l) => a + l.ordered, 0);
+  document.title = 'ใบสั่งขนม ' + o.id;
+  $('out').innerHTML = '<div class="page">' +
+    (o.test ? '<div class="test">ใบทดสอบระบบ ไม่ต้องส่งของ</div>' : '') +
+    '<div class="top"><div><div class="brand">LITTLE DIDOUGH BAKERY &amp; COFFEE</div><h1>ใบสั่งขนม</h1><div class="to">ถึง โรงผลิตตรัง</div></div>' +
+    '<div class="no"><span class="lbl">เลขที่</span><b>' + esc(o.id) + '</b>' + (o.status !== 'รอตรังส่ง' ? '<span class="st">' + esc(o.status) + '</span>' : '') + '</div></div>' +
+    '<div class="meta">' +
+    '<div><span>วันที่สั่ง</span><b>' + esc(day(new Date(o.created))) + '</b></div>' +
+    '<div><span>ผู้สั่ง</span><b>' + esc(o.by) + '</b></div>' +
+    '<div><span>ส่งทาง</span><b>NIM Express</b></div>' +
+    '<div><span>ให้ส่งวันที่</span><b>' + esc(dayOf(o.shipDate)) + '</b></div>' +
+    '<div class="due"><span>ต้องถึงร้าน</span><b>' + (due ? esc(day(due)) + ' ก่อน ' + hm(due) + ' น.' : '') + '</b></div>' +
+    '<div><span>รวม</span><b>' + lines.length + ' รายการ ' + fq(total) + ' ชิ้น</b></div>' +
+    '</div>' +
+    '<table><tr><th class="c" style="width:40px">ที่</th><th>ขนม</th><th class="c">หน่วย</th><th class="n">สั่ง</th><th class="c">ส่งจริง</th><th class="hide-sm">หมายเหตุ</th></tr>' +
+    lines.map((l, i) => '<tr><td class="c">' + (i + 1) + '</td><td>' + esc(l.item) + '</td><td class="c">' + esc(l.unit) + '</td><td class="n q">' + fq(l.ordered) + '</td>' +
+      '<td class="c box">' + (shipped && l.shipped != null ? '<b>' + fq(l.shipped) + '</b>' : '<i></i>') + '</td><td class="hide-sm"></td></tr>').join('') +
+    '<tr class="tot"><td></td><td>รวม ' + lines.length + ' รายการ</td><td></td><td class="n q">' + fq(total) + '</td><td class="c">' + (shipped ? fq(o.lines.reduce((a, l) => a + (Number(l.shipped) || 0), 0)) : '') + '</td><td class="hide-sm"></td></tr></table>' +
+    (o.note ? '<div class="note"><b>ร้านฝาก:</b> ' + esc(o.note) + '</div>' : '') +
+    '<div class="foot">' +
+    '<div class="f"><span>เลขพัสดุ NIM</span>' + (o.nim && o.nim.length ? '<b>' + esc(o.nim.join(', ')) + '</b>' : '<i></i>') + '</div>' +
+    '<div class="f"><span>จำนวนกล่อง</span>' + (o.boxes ? '<b>' + o.boxes + '</b>' : '<i></i>') + '</div>' +
+    '<div class="f"><span>ผู้แพ็ค</span>' + (o.shipper ? '<b>' + esc(o.shipper) + '</b>' : '<i></i>') + '</div>' +
+    '<div class="f"><span>ผู้ตรวจ</span><i></i></div>' +
+    '</div></div>';
+  $('tools').hidden = false;
+}
+$('print').onclick = () => window.print();
+$('pdf').onclick = async () => {
+  const b = $('pdf');
+  b.disabled = true; b.textContent = 'กำลังทำ PDF…';
+  try {
+    const o = await call({ pdf: true });
+    const bytes = Uint8Array.from(atob(o.pdf), (c) => c.charCodeAt(0));
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = 'ใบสั่งขนม-' + o.id + '.pdf';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    b.textContent = 'ดาวน์โหลดแล้ว';
+  } catch (e) {
+    b.textContent = 'ทำ PDF ไม่สำเร็จ ลองกดพิมพ์แทน';
+  } finally {
+    setTimeout(() => { b.disabled = false; b.textContent = 'ดาวน์โหลด PDF'; }, 4000);
+  }
+};
+if (!/Line\//i.test(navigator.userAgent)) $('hint').textContent = 'กดพิมพ์ แล้วเลือกบันทึกเป็น PDF ได้ หรือกดดาวน์โหลด PDF';
+(async () => {
+  if (!id || !k) { $('out').innerHTML = '<div class="msg">ลิงก์ไม่ครบ ขอลิงก์ใบออเดอร์ใหม่จากร้าน</div>'; return; }
+  try { order = await call(); render(order); }
+  catch (e) { $('out').innerHTML = '<div class="msg">' + esc(e.message) + '</div>'; }
+})();
+</script>
+</body>
+</html>

@@ -115,6 +115,27 @@
   .sheet .actions { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
   .empty { text-align: center; color: var(--muted); padding: 16px 0 4px; }
   .sync { font-size: 12px; color: var(--muted); text-align: center; margin: 4px 0 10px; }
+  nav.tabs.six { grid-template-columns: repeat(6, 1fr); }
+  .nonav { padding-bottom: calc(100px + env(safe-area-inset-bottom)); }
+  .nonav .bar { bottom: env(safe-area-inset-bottom); }
+  .ocard { display: block; width: 100%; text-align: left; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 12px 14px; margin-bottom: 10px; font-size: 15px; }
+  .ocard .meta, .trin .meta { color: var(--muted); font-size: 13px; margin-top: 2px; }
+  .ocard.late, .card.late { border-color: #F2CDCD; background: var(--red-soft); }
+  .ohead { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .ohead .badge { margin-left: 0; }
+  .card .list { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 2px 12px; margin: 10px 0; }
+  .card .li { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  .card .li:last-child { border-bottom: 0; }
+  .card .li span { color: var(--muted); flex-shrink: 0; }
+  .card .li b { text-align: right; font-weight: 600; }
+  table.tl { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .tl th { text-align: left; font-size: 13px; color: var(--muted); font-weight: 600; padding: 6px 4px; border-bottom: 1px solid var(--line); }
+  .tl td { padding: 8px 4px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .tl .n { text-align: right; white-space: nowrap; }
+  .tl .df { color: var(--orange); font-weight: 700; }
+  .tl tr.tot td { font-weight: 700; border-bottom: 0; }
+  .tl .meta { color: var(--muted); font-size: 12px; }
+  input.nim { text-transform: uppercase; letter-spacing: .5px; }
 </style>
 </head>
 <body>
@@ -130,6 +151,7 @@
   <button data-page="receive"><svg viewBox="0 0 24 24"><path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/></svg>ของถึงแล้ว</button>
   <button data-page="count"><svg viewBox="0 0 24 24"><path d="M9 4h6v3H9zM7 5H5v16h14V5h-2"/><path d="M8.5 13.5l2.5 2.5 4.5-5"/></svg>นับสต็อก</button>
   <button data-page="stock"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>สต็อก</button>
+  <button data-page="trang" hidden><svg viewBox="0 0 24 24"><path d="M2.5 6.5h11v10h-11zM13.5 9.5h4l3 3.2v3.8h-7"/><circle cx="6.5" cy="17.5" r="1.7"/><circle cx="17" cy="17.5" r="1.7"/></svg>ตรัง</button>
 </nav>
 
 <script>
@@ -142,6 +164,7 @@ const PAGES = {
   receive: ['ของถึงแล้ว', 'ใส่จำนวนที่มาถึงจริงรอบนี้ ทยอยมาก็กรอกทีละรอบ'],
   count: ['นับสต็อก', 'นับรวมช่องฟรีซ + ตู้เย็น (ที่ย้ายมารออุ่น) · คุกกี้นับที่ชั้นวาง'],
   stock: ['สต็อก', 'ตัวเลขล่าสุดและรายการที่แจ้งไปแล้ว'],
+  trang: ['ออเดอร์ตรัง', 'สั่งขนมจากตรัง ตามของ และดูของที่กำลังมา'],
 };
 const EAT = 'ทานเอง';
 const REASONS = ['ไหม้', 'ส่งผิดทำใหม่', 'ตก / เสียหาย', 'หมดอายุ', 'อื่นๆ', EAT];
@@ -151,6 +174,7 @@ const S = {
   page: 'waste', items: [], people: [], name: '', token: '', order: '', img: {}, history: null,
   waste: { qty: 1 }, receive: {}, offapp: {}, count: {}, q: {}, countFilter: 'all',
   receiveDate: '', offappDate: '', channel: '', showDate: '', stockView: 'now', stockCat: 'all', histKind: 'all', histMine: false, touched: false,
+  role: '', trang: { orders: null, view: 'list', id: '', fresh: false }, recv: null,
 };
 let resolveReady;
 const ready = new Promise((r) => { resolveReady = r; });
@@ -162,13 +186,14 @@ const PH = '<svg viewBox="0 0 24 24"><path d="M4.5 12.5C4.5 8.4 7.9 6 12 6s7.5 2
 /* ---------- ข้อมูล ---------- */
 function loadCache() { try { return JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); } catch (e) { return null; } }
 function saveCache() {
-  try { localStorage.setItem(CACHE_KEY, JSON.stringify({ items: S.items, people: S.people, name: S.name, img: S.img, history: S.history, ts: Date.now() })); } catch (e) { /* private mode */ }
+  try { localStorage.setItem(CACHE_KEY, JSON.stringify({ items: S.items, people: S.people, name: S.name, role: S.role, img: S.img, history: S.history, ts: Date.now() })); } catch (e) { /* private mode */ }
 }
 async function api(op, extra) {
   await ready;
   const r = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ form: true, op, idToken: S.token }, extra || {})) });
   const j = await r.json();
   if (!j.ok) throw new Error(j.error || 'เกิดข้อผิดพลาด');
+  if (typeof j.role === 'string') S.role = j.role;
   if (j.items) S.items = j.items;
   if (j.people) S.people = j.people;
   if (j.history) S.history = j.history;
@@ -205,11 +230,18 @@ function fq(v) {
   const f = ['', '¼', '½', '¾'][frac];
   return (whole ? whole : '') + f;
 }
-function pageFromUrl() {
+function urlParams() {
   const p = new URLSearchParams(location.search);
-  let page = p.get('page');
-  if (!page && p.get('liff.state')) page = new URLSearchParams(p.get('liff.state').replace(/^\?/, '')).get('page');
+  if (!p.get('page') && p.get('liff.state')) return new URLSearchParams(p.get('liff.state').replace(/^\?/, ''));
+  return p;
+}
+function pageFromUrl() {
+  const p = urlParams();
+  const page = p.get('page');
+  const id = p.get('id') || p.get('order');
   if (page === 'history') { S.stockView = 'history'; return 'stock'; }
+  if (page === 'trang' && id) { S.trang.view = 'detail'; S.trang.id = id; }
+  if (page === 'receive' && id) S.recv = { id, c: {}, extra: {}, date: '', showExtra: false };
   return PAGES[page] ? page : 'waste';
 }
 function groups(list) {
@@ -281,10 +313,11 @@ function bar(label, enabled, onClick) {
   b.onclick = onClick;
 }
 function render() {
-  $('title').textContent = PAGES[S.page][0];
-  $('lead').textContent = PAGES[S.page][1];
+  if (isTrang()) S.page = 'trang';
+  $('title').textContent = isTrang() ? 'ออเดอร์จากร้าน' : PAGES[S.page][0];
+  $('lead').textContent = isTrang() ? 'ร้าน Little Didough' : PAGES[S.page][1];
   document.querySelectorAll('nav.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.page === S.page));
-  ({ waste: renderWaste, offapp: () => renderQtyPage('offapp'), receive: () => renderQtyPage('receive'), count: renderCount, stock: renderStock })[S.page]();
+  ({ waste: renderWaste, offapp: () => renderQtyPage('offapp'), receive: () => (S.recv && S.recv.id ? renderTrangReceive() : renderQtyPage('receive')), count: renderCount, stock: renderStock, trang: renderTrang })[S.page]();
 }
 function searchBox(page, placeholder) {
   return '<input class="search" id="q" type="search" placeholder="' + placeholder + '" value="' + esc(S.q[page] || '') + '">';
@@ -416,6 +449,7 @@ function renderQtyPage(page) {
       CHANNELS.map((c) => '<button class="chip ' + (S.channel === c ? 'on' : '') + '" data-ch="' + esc(c) + '">' + esc(c) + '</button>').join('') + '</div>' +
       '<div class="hint" style="margin-top:8px">ใส่เป็นขนมที่ใช้ เช่น ขายชิโอะแฮมชีส 1 ชิ้น = ชิโอะออริจินัล 1</div></div>';
   }
+  if (page === 'receive') top = '<div id="trang-in"></div>';
   $('app').innerHTML = top +
     '<div class="card"><div class="step" style="margin-bottom:8px">' + (page === 'receive' ? 'ของถึงวันไหน' : 'ขายวันไหน') + '</div>' + datePicker(dateKey, dateVal) + '</div>' +
     '<div class="card">' + searchBox(page, 'ค้นหาขนม') + '</div>' +
@@ -425,6 +459,10 @@ function renderQtyPage(page) {
         '<input class="num" data-qty="' + esc(i.name) + '" inputmode="' + (stepFor(page, i.name) < 1 ? 'decimal' : 'numeric') + '" value="' + (m[i.name] ? fq(m[i.name]) : '') + '" placeholder="0" aria-label="จำนวน ' + esc(i.name) + '">' +
         '<button data-inc="' + esc(i.name) + '" aria-label="เพิ่ม">+</button></div></div>').join('') + '</div>').join('') +
     (list.length ? '' : '<div class="empty">ไม่เจอ ลองพิมพ์คำอื่น</div>');
+  if (page === 'receive') {
+    fillIncoming();
+    if (!S.trang.recvLoaded) { S.trang.recvLoaded = true; loadTrang().then(() => { if (S.page === 'receive' && !S.recv) fillIncoming(); }); }
+  }
   bindSearch(page, () => renderQtyPage(page));
   bindDate(dateKey, (v) => { if (page === 'receive') S.receiveDate = v; else S.offappDate = v; }, () => renderQtyPage(page));
   document.querySelectorAll('[data-ch]').forEach((b) => b.onclick = () => { S.channel = b.dataset.ch; document.querySelectorAll('[data-ch]').forEach((x) => x.classList.toggle('on', x === b)); qtyBar(page); });
@@ -564,10 +602,11 @@ async function renderStockNow(fresh) {
   const sec = (cls, title, list) => list.length ? '<div class="lvl ' + cls + '"><h2><span class="dot ' + cls + '"></span>' + title + ' · ' + list.length + '</h2>' + list.map(row).join('') + '</div>' : '';
   const pill = (cls, label, n) => '<span class="pill"><span class="dot ' + cls + '"></span>' + label + ' ' + n + '</span>';
   box.innerHTML = catChips + '<div class="pills">' + pill('red', 'ด่วน', by.red.length) + pill('orange', 'ควรสั่ง', by.orange.length) + pill('green', 'พอ', by.green.length) + (by.grey.length ? pill('grey', 'ยังไม่นับ', by.grey.length) : '') + '</div>' +
-    (S.order ? '<div class="card"><div class="step" style="margin-bottom:0">รายการแนะนำสั่งตรัง</div><div class="hint">คิดเผื่อเสาร์-อาทิตย์ที่ขายดีกว่าแล้ว</div><div class="order" id="order">' + esc(S.order) + '</div><button class="btn ghost" id="copy">คัดลอกรายการ</button></div>' : '') +
+    (S.order ? '<div class="card"><div class="step" style="margin-bottom:0">รายการแนะนำสั่งตรัง</div><div class="hint">คิดเผื่อเสาร์-อาทิตย์ที่ขายดีกว่าแล้ว</div><div class="order" id="order">' + esc(S.order) + '</div>' + (isAdmin() ? '<button class="btn" id="neworder" style="margin-bottom:10px">สั่งตรังตามรายการนี้</button>' : '') + '<button class="btn ghost" id="copy">คัดลอกรายการ</button></div>' : '') +
     sec('red', 'ด่วน สั่งวันนี้', by.red) + sec('orange', 'ควรสั่งใน 1-2 วัน', by.orange) + sec('green', 'พอขาย', by.green) + sec('grey', 'ยังไม่นับ / ยังไม่มียอดขาย', by.grey) +
     (fresh ? '' : '<div class="sync" id="sync">กำลังอัปเดตตัวเลขล่าสุด…</div>');
   document.querySelectorAll('[data-sc]').forEach((b) => b.onclick = () => { S.stockCat = b.dataset.sc; renderStockNow(true); });
+  if ($('neworder')) $('neworder').onclick = () => startNewOrder();
   if ($('copy')) $('copy').onclick = async () => {
     try { await navigator.clipboard.writeText(S.order); toast('คัดลอกแล้ว ไปวางในแชทกับตรังได้เลย'); }
     catch (e) { const rg = document.createRange(); rg.selectNodeContents($('order')); getSelection().removeAllRanges(); getSelection().addRange(rg); toast('เลือกข้อความแล้ว กดค้างเพื่อคัดลอก'); }
@@ -624,6 +663,412 @@ async function loadHistory() {
   } catch (e) { /* แสดงจาก cache ต่อ */ }
 }
 
+/* ---------- ออเดอร์ตรัง (แอดมินสั่ง · ทีมตรังยืนยันส่ง · ร้านนับรับของ) ---------- */
+const OPEN_ST = ['รอตรังส่ง', 'ตรังส่งแล้ว'];
+const TST = { 'รอตรังส่ง': 'b-receive', 'ตรังส่งแล้ว': 'b-offapp', 'รับแล้ว': 'b-count', 'ยกเลิก': 'b-late' };
+const ADD_FRIEND = 'https://line.me/R/ti/p/@498eqhzy';
+function isAdmin() { return S.role === 'แอดมิน'; }
+function isTrang() { return S.role === 'ทีมตรัง'; }
+function isOpen(o) { return OPEN_ST.indexOf(o.status) >= 0; }
+function thDay(v) { if (!v) return ''; const d = new Date(v + 'T12:00:00'); return TH_DOW[d.getDay()] + ' ' + d.getDate() + ' ' + TH_MON[d.getMonth()]; }
+function thDT(iso) { if (!iso) return ''; const d = new Date(iso); return TH_DOW[d.getDay()] + ' ' + d.getDate() + ' ' + TH_MON[d.getMonth()] + ' ' + hhmm(iso); }
+function sumQ(lines, k) { return lines.reduce((a, l) => a + (Number(l[k]) || 0), 0); }
+function orderOf(id) { return (S.trang.orders || []).find((o) => o.id === id); }
+function openUrl(url) {
+  if (window.liff && liff.openWindow && liff.isInClient && liff.isInClient()) liff.openWindow({ url, external: false });
+  else window.open(url, '_blank', 'noopener');
+}
+async function copyText(text, okMsg) {
+  try { await navigator.clipboard.writeText(text); toast(okMsg); }
+  catch (e) { window.prompt('กดค้างเพื่อคัดลอก', text); }
+}
+async function loadTrang() {
+  try {
+    const r = await api('trangList');
+    S.trang.orders = r.orders || [];
+    S.trang.info = r;
+    S.trang.err = '';
+  } catch (e) { S.trang.err = e.message; if (!S.trang.orders) S.trang.orders = []; }
+}
+/** วันให้ตรังส่ง: จันทร์-ศุกร์ ตั้งต้น = วันนี้ + 3 (ทำ แพ็ค ส่ง) เลื่อนไปวันทำงานถัดไป */
+function shipChoices() {
+  const out = [];
+  for (let k = 0; out.length < 8 && k < 21; k++) { const v = daysAgo(-k); const w = new Date(v + 'T12:00:00').getDay(); if (w > 0 && w < 6) out.push(v); }
+  return out;
+}
+function defaultShip() { const c = shipChoices(); const want = daysAgo(-3); return c.find((v) => v >= want) || c[c.length - 1]; }
+function dueText(ymdStr) { const h = (S.trang.info && S.trang.info.dueHour) || 12; return thDay(daysFrom(ymdStr, 1)) + ' ก่อน ' + String(h).padStart(2, '0') + ':00'; }
+function daysFrom(v, k) { const d = new Date(v + 'T12:00:00'); d.setDate(d.getDate() + k); return ymd(d); }
+
+function renderTrang() {
+  const T = S.trang;
+  if (isTrang() && T.view === 'detail') T.view = 'ship';
+  if (T.view === 'new' && isAdmin()) return renderTrangNew();
+  if (T.view === 'ship' && T.id) return renderTrangShip();
+  if (T.view === 'detail' && T.id) return renderTrangDetail();
+  T.view = 'list';
+  renderTrangList();
+}
+function trangGo(view, id) { S.trang.view = view; S.trang.id = id || ''; window.scrollTo(0, 0); render(); }
+function backLink() { return '<button class="link" id="tback" style="padding-left:0">‹ ออเดอร์ทั้งหมด</button>'; }
+function bindBack() { const b = $('tback'); if (b) b.onclick = () => trangGo('list'); }
+function stBadge(o) {
+  if (o.overdue) return '<span class="badge b-waste">เลยเวลา' + (o.lateHours ? ' ' + o.lateHours + ' ชม.' : '') + '</span>';
+  return '<span class="badge ' + (TST[o.status] || 'b-late') + '">' + esc(o.status) + '</span>';
+}
+function orderMeta(o) {
+  if (o.status === 'รอตรังส่ง') return 'นัดส่ง ' + thDay(o.shipDate) + ' · ต้องถึง ' + thDT(o.due);
+  if (o.status === 'ตรังส่งแล้ว') return 'ส่ง ' + thDay(o.shipDay) + ' โดย ' + o.shipper + ' · ต้องถึง ' + thDT(o.due);
+  if (o.status === 'รับแล้ว') return 'รับ ' + thDT(o.receivedAt) + ' โดย ' + o.receiver + ' · ' + (o.mismatch === 'ตรง' ? 'ครบตรง' : 'ไม่ตรง') + (o.late > 0 ? ' · ช้า ' + o.late + ' ชม.' : ' · ตรงเวลา');
+  return o.recvNote || '';
+}
+function orderQty(o) {
+  const k = o.status === 'รับแล้ว' ? 'received' : o.status === 'ตรังส่งแล้ว' ? 'shipped' : 'ordered';
+  return fq(sumQ(o.lines, k));
+}
+function orderCard(o) {
+  return '<button class="ocard' + (o.overdue ? ' late' : '') + '" data-oid="' + esc(o.id) + '"><div class="ohead"><b>' + esc(o.id) + '</b>' + stBadge(o) +
+    (o.test ? '<span class="badge b-late">ทดสอบ</span>' : '') + '</div>' +
+    '<div class="meta">' + o.lines.filter((l) => l.ordered > 0 || l.shipped > 0).length + ' รายการ · ' + orderQty(o) + ' ชิ้น</div>' +
+    '<div class="meta">' + esc(orderMeta(o)) + '</div></button>';
+}
+
+function renderTrangList() {
+  const T = S.trang;
+  bar(isAdmin() ? 'สั่งของใหม่' : '', isAdmin(), startNewOrder);
+  if (!T.orders) {
+    $('app').innerHTML = '<div class="center">กำลังโหลด…</div>';
+    loadTrang().then(() => { if (S.page === 'trang' && T.view === 'list') renderTrangList(); });
+    return;
+  }
+  const open = T.orders.filter(isOpen);
+  const closed = T.orders.filter((o) => !isOpen(o));
+  let head = '';
+  if (isTrang()) head = '<div class="hint" style="font-size:15px;margin:0 2px 12px">ส่งของแล้วกดที่ออเดอร์ ใส่จำนวนที่ส่งจริงกับเลขพัสดุ ร้านจะได้ตามของถูก</div>';
+  if (isAdmin() && T.info) {
+    if (T.info.test) head += '<div class="warn" style="margin:0 0 12px"><b>โหมดทดสอบ</b> ข้อความทุกอย่างของระบบตรังส่งหา Ramin คนเดียว ออเดอร์ทดสอบไม่แตะสต็อก</div>';
+    if (!T.info.trangTeam) head += '<div class="warn" style="margin:0 0 12px"><b>ยังไม่มีทีมตรังในระบบ</b> ส่งลิงก์ให้ทีมตรังกดเข้าแล้วกดเพิ่มเพื่อน จากนั้นตั้ง หน้าที่ = ทีมตรัง และ สถานะ = อนุมัติ ในแท็บ ผู้ใช้' +
+      '<button class="btn ghost" id="cplink" style="margin-top:10px">คัดลอกลิงก์ให้ทีมตรัง</button></div>';
+  }
+  const sec = (title, list, empty) => '<div class="cat">' + title + '</div>' + (list.length ? list.map(orderCard).join('') : '<div class="card"><div class="empty" style="padding:6px 0">' + empty + '</div></div>');
+  $('app').innerHTML = head + (T.err ? '<div class="warn" style="margin:0 0 12px">โหลดไม่สำเร็จ: ' + esc(T.err) + '</div>' : '') +
+    sec(isTrang() ? 'รอส่ง / ส่งแล้วรอร้านรับ' : 'กำลังมา', open, isTrang() ? 'ยังไม่มีออเดอร์ใหม่' : 'ไม่มีออเดอร์ค้าง') +
+    (closed.length ? sec('30 วันล่าสุด', closed, '') : '') +
+    '<div class="sync" id="tsync">กำลังอัปเดต…</div>';
+  document.querySelectorAll('[data-oid]').forEach((b) => b.onclick = () => trangGo(isTrang() ? 'ship' : 'detail', b.dataset.oid));
+  if ($('cplink')) $('cplink').onclick = () => copyText('https://liff.line.me/' + LIFF_ID + '?page=trang', 'คัดลอกลิงก์แล้ว ส่งให้ทีมตรังทาง LINE ได้เลย');
+  if (!T.fresh) {
+    T.fresh = true;
+    loadTrang().then(() => { if (S.page === 'trang' && T.view === 'list') renderTrangList(); });
+  } else if ($('tsync')) $('tsync').remove();
+}
+
+/* แอดมิน: ดูออเดอร์ */
+function renderTrangDetail() {
+  const o = orderOf(S.trang.id);
+  bar('', false);
+  if (!o) { $('app').innerHTML = backLink() + '<div class="center">ไม่พบออเดอร์ ' + esc(S.trang.id) + '</div>'; bindBack(); if (!S.trang.fresh) { S.trang.fresh = true; loadTrang().then(render); } return; }
+  const showShipped = isAdmin() || o.status !== 'ตรังส่งแล้ว';
+  const kv = (k, v) => v ? '<div class="li"><span>' + k + '</span><b>' + v + '</b></div>' : '';
+  const rows = o.lines.map((l) => {
+    const diffS = l.shipped != null && l.shipped !== l.ordered;
+    const diffR = l.received != null && l.received !== (l.shipped != null ? l.shipped : l.ordered);
+    return '<tr><td>' + esc(l.item) + '<div class="meta">' + esc(l.unit) + '</div></td><td class="n">' + fq(l.ordered) + '</td>' +
+      (showShipped ? '<td class="n' + (diffS ? ' df' : '') + '">' + (l.shipped == null ? '-' : fq(l.shipped)) + '</td>' : '') +
+      '<td class="n' + (diffR ? ' df' : '') + '">' + (l.received == null ? '-' : fq(l.received)) + '</td></tr>';
+  }).join('');
+  $('app').innerHTML = backLink() +
+    '<div class="card"><div class="ohead"><b style="font-size:18px">' + esc(o.id) + '</b>' + stBadge(o) + (o.test ? '<span class="badge b-late">ทดสอบ</span>' : '') + '</div>' +
+    '<div class="list" style="margin-top:10px">' +
+    kv('สั่งเมื่อ', esc(thDT(o.created) + ' · ' + o.by)) + kv('นัดส่ง', esc(thDay(o.shipDate))) + kv('ต้องถึงร้าน', esc(thDT(o.due))) +
+    kv('ตรังส่ง', o.shippedAt ? esc(thDay(o.shipDay) + ' · ' + o.shipper) : '') + kv('เลข NIM', o.nim.length ? esc(o.nim.join(', ')) + ' (' + o.boxes + ' กล่อง)' : '') +
+    kv('รับของ', o.receivedAt ? esc(thDT(o.receivedAt) + ' · ' + o.receiver) : '') + kv('ผล', o.status === 'รับแล้ว' ? esc((o.mismatch === 'ตรง' ? 'ครบตรง' : 'ไม่ตรง') + (o.late > 0 ? ' · ช้า ' + o.late + ' ชม.' : ' · ตรงเวลา')) : '') +
+    '</div>' +
+    (o.note ? '<div class="hint">ร้านฝาก: ' + esc(o.note) + '</div>' : '') + (o.shipNote ? '<div class="hint">ตรังฝาก: ' + esc(o.shipNote) + '</div>' : '') +
+    (o.recvNote ? '<div class="hint">' + esc(o.recvNote) + '</div>' : '') + '</div>' +
+    '<div class="card"><table class="tl"><tr><th>ขนม</th><th class="n">สั่ง</th>' + (showShipped ? '<th class="n">ตรังส่ง</th>' : '') + '<th class="n">รับจริง</th></tr>' + rows +
+    '<tr class="tot"><td>รวม</td><td class="n">' + fq(sumQ(o.lines, 'ordered')) + '</td>' + (showShipped ? '<td class="n">' + (o.shippedAt ? fq(sumQ(o.lines, 'shipped')) : '-') + '</td>' : '') +
+    '<td class="n">' + (o.receivedAt ? fq(sumQ(o.lines, 'received')) : '-') + '</td></tr></table></div>' +
+    '<div style="display:grid;gap:10px">' +
+    (isOpen(o) ? '<button class="btn" id="t-recv">ของถึงแล้ว นับรับของ</button>' : '') +
+    (o.track ? '<button class="btn ghost" id="t-track">เช็คพัสดุ NIM</button>' : '') +
+    '<button class="btn ghost" id="t-slip">ใบออเดอร์ (พิมพ์ / PDF)</button>' +
+    (isAdmin() ? '<button class="btn ghost" id="t-copy">คัดลอกลิงก์ใบออเดอร์</button>' : '') +
+    (isAdmin() && isOpen(o) ? '<button class="btn ghost" id="t-ship">' + (o.status === 'ตรังส่งแล้ว' ? 'แก้ข้อมูลส่งแทนตรัง' : 'ยืนยันส่งแทนตรัง') + '</button>' : '') +
+    (isAdmin() && o.status === 'รอตรังส่ง' ? '<button class="btn ghost" id="t-cancel" style="color:var(--red)">ยกเลิกออเดอร์</button>' : '') +
+    '</div>';
+  bindBack();
+  const on = (id, f) => { if ($(id)) $(id).onclick = f; };
+  on('t-recv', () => { S.recv = { id: o.id, c: {}, extra: {}, date: '', showExtra: false }; setPage('receive'); });
+  on('t-track', () => openUrl(o.track));
+  on('t-slip', () => openUrl(o.slip));
+  on('t-copy', () => copyText(o.slip, 'คัดลอกลิงก์ใบออเดอร์แล้ว'));
+  on('t-ship', () => trangGo('ship', o.id));
+  on('t-cancel', () => sheet('ยกเลิก ' + o.id + '?', 'ระบบจะแจ้งทีมตรังว่าไม่ต้องส่ง', [], 'ยกเลิกออเดอร์', async () => {
+    await api('trangCancel', { id: o.id });
+    await loadTrang();
+    toast('ยกเลิกแล้ว');
+    trangGo('list');
+  }, true));
+}
+
+/* แอดมิน: สั่งของใหม่ (ตั้งต้นจาก แนะนำสั่ง) */
+function startNewOrder() {
+  const d = {};
+  S.items.forEach((i) => { const q = Number(i.suggest) || 0; if (q > 0) d[i.name] = q; });
+  S.trang.draft = d;
+  S.trang.ship = defaultShip();
+  S.trang.note = '';
+  S.q.trang = '';
+  S.page = 'trang';
+  try { history.replaceState(null, '', location.pathname + '?page=trang'); } catch (e) { /* preview */ }
+  if (!S.trang.info) loadTrang().then(() => { if (S.trang.view === 'new' && $('duehint')) $('duehint').textContent = 'ต้องถึงร้าน ' + dueText(S.trang.ship) + ' · ถ้าเลยเวลาแล้วยังไม่มีคนกดรับ ระบบเตือนทุกชั่วโมง'; });
+  trangGo('new');
+}
+function renderTrangNew() {
+  const T = S.trang, d = T.draft || (T.draft = {});
+  const list = filtered('trang');
+  const sugN = S.items.filter((i) => Number(i.suggest) > 0).length;
+  const chip = (v) => '<button class="chip sm ' + (T.ship === v ? 'on' : '') + '" data-ship="' + v + '">' + (v === daysAgo(0) ? 'วันนี้' : v === daysAgo(-1) ? 'พรุ่งนี้' : thDay(v)) + '</button>';
+  $('app').innerHTML = '<button class="link" id="tback" style="padding-left:0">‹ ยกเลิก กลับไปหน้าออเดอร์</button>' +
+    '<div class="card"><div class="step" style="margin-bottom:8px"><span class="n">1</span>ให้ตรังส่งวันไหน</div><div class="chips">' + shipChoices().map(chip).join('') + '</div>' +
+    '<div class="hint" style="margin-top:8px" id="duehint">ต้องถึงร้าน ' + esc(dueText(T.ship)) + ' · ถ้าเลยเวลาแล้วยังไม่มีคนกดรับ ระบบเตือนทุกชั่วโมง</div></div>' +
+    '<div class="card"><div class="step" style="margin-bottom:6px"><span class="n">2</span>สั่งอะไรบ้าง</div>' +
+    '<div class="hint">ตั้งต้นตามที่ระบบแนะนำ ' + sugN + ' รายการ (หักของที่สั่งไปแล้วแต่ยังไม่ถึงให้แล้ว) แก้ได้ทุกตัว</div>' +
+    '<div class="chips" style="margin-top:10px"><button class="chip sm" id="t-sug">ใส่ตามที่แนะนำ</button><button class="chip sm" id="t-clear">ล้างทั้งหมด</button></div>' +
+    '<div style="margin-top:10px">' + searchBox('trang', 'ค้นหาขนม') + '</div></div>' +
+    groups(list).map((g) => '<div class="cat">' + esc(g.cat) + '</div><div class="card">' +
+      g.items.map((i) => '<div class="row' + (d[i.name] ? ' on' : '') + '" data-row="' + esc(i.name) + '">' + pic(i.name, 'thumb') + '<div class="nm">' + esc(i.name) +
+        '<div class="meta">' + esc(i.unit) + (i.left !== '' && i.left != null ? ' · เหลือ ' + fq(Math.max(0, i.left)) : '') + (Number(i.suggest) > 0 ? ' · <b style="color:var(--accent)">แนะนำ ' + fq(i.suggest) + '</b>' : '') + '</div></div>' +
+        '<div class="mini"><button data-dec="' + esc(i.name) + '" aria-label="ลด">−</button>' +
+        '<input class="num" data-qty="' + esc(i.name) + '" inputmode="numeric" value="' + (d[i.name] ? fq(d[i.name]) : '') + '" placeholder="0" aria-label="จำนวน ' + esc(i.name) + '">' +
+        '<button data-inc="' + esc(i.name) + '" aria-label="เพิ่ม">+</button></div></div>').join('') + '</div>').join('') +
+    (list.length ? '' : '<div class="empty">ไม่เจอ ลองพิมพ์คำอื่น</div>') +
+    '<div class="card"><div class="step" style="margin-bottom:0"><span class="n">3</span>ฝากบอกตรัง (ไม่ใส่ก็ได้)</div><textarea id="t-note" maxlength="300" placeholder="เช่น รอบนี้ขอชิโอะก่อน ตัวอื่นตามมาได้">' + esc(T.note || '') + '</textarea></div>';
+  $('tback').onclick = () => trangGo('list');
+  document.querySelectorAll('[data-ship]').forEach((b) => b.onclick = () => { T.ship = b.dataset.ship; document.querySelectorAll('[data-ship]').forEach((x) => x.classList.toggle('on', x === b)); $('duehint').textContent = 'ต้องถึงร้าน ' + dueText(T.ship) + ' · ถ้าเลยเวลาแล้วยังไม่มีคนกดรับ ระบบเตือนทุกชั่วโมง'; newBar(); });
+  $('t-sug').onclick = () => { T.draft = {}; S.items.forEach((i) => { if (Number(i.suggest) > 0) T.draft[i.name] = Number(i.suggest); }); renderTrangNew(); };
+  $('t-clear').onclick = () => { T.draft = {}; renderTrangNew(); };
+  $('t-note').oninput = (e) => { T.note = e.target.value; };
+  bindSearch('trang', renderTrangNew);
+  bindQtyRows(d, 'receive', newBar);
+  newBar();
+}
+/** ปุ่ม +/- และช่องจำนวนของแถวขนม (ใช้ร่วมกันหลายหน้า) */
+function bindQtyRows(m, stepPage, after, scope) {
+  const root = scope || document;
+  const set = (name, v, typing) => {
+    const st = stepFor(stepPage, name);
+    v = Math.max(0, Math.round(v / st) * st);
+    if (v > 0) m[name] = v; else delete m[name];
+    const el = root.querySelector('[data-qty="' + CSS.escape(name) + '"]');
+    if (el && !typing) el.value = v > 0 ? fq(v) : '';
+    const row = root.querySelector('[data-row="' + CSS.escape(name) + '"]');
+    if (row) row.classList.toggle('on', v > 0);
+    after(name);
+  };
+  root.querySelectorAll('[data-inc]').forEach((b) => b.onclick = () => set(b.dataset.inc, (m[b.dataset.inc] || 0) + stepFor(stepPage, b.dataset.inc)));
+  root.querySelectorAll('[data-dec]').forEach((b) => b.onclick = () => set(b.dataset.dec, (m[b.dataset.dec] || 0) - stepFor(stepPage, b.dataset.dec)));
+  root.querySelectorAll('[data-qty]').forEach((el) => { el.oninput = () => set(el.dataset.qty, parseFloat(el.value) || 0, true); el.onfocus = () => el.select(); });
+}
+function newBar() {
+  const T = S.trang, d = T.draft;
+  const lines = Object.keys(d).filter((k) => d[k] > 0).map((k) => ({ item: k, qty: d[k] }));
+  if (!lines.length) return bar('ใส่จำนวนที่จะสั่ง', false);
+  const total = lines.reduce((s, l) => s + l.qty, 0);
+  bar('ตรวจและสั่ง (' + lines.length + ' รายการ รวม ' + fq(total) + ')', true, () => {
+    const min = (T.info && T.info.minOrder) || 0;
+    const sub = 'ให้ส่ง ' + thDay(T.ship) + ' · ต้องถึงร้าน ' + dueText(T.ship) + ' · รวม ' + fq(total) + ' ชิ้น' + (min && total < min ? ' (ยังไม่ถึง ' + min + ' ชิ้นที่คุ้มค่าส่ง)' : '');
+    sheet('ตรวจก่อนสั่ง', sub, lines.map((l) => [l.item, fq(l.qty) + ' ' + esc(unitOf(l.item))]), 'ยืนยันสั่ง', async () => {
+      const r = await api('trangCreate', { shipDate: T.ship, lines, note: T.note || '' });
+      S.trang.fresh = false;
+      await loadTrang();
+      const s = r.sent || {};
+      const who = s.test ? 'โหมดทดสอบ: ส่ง LINE หา Ramin คนเดียว' : s.to ? 'ส่ง LINE ถึงทีมตรังแล้ว ' + s.to + ' คน' : 'ยังไม่ได้ส่ง LINE (ยังไม่มีทีมตรังในระบบ) ส่งลิงก์ใบออเดอร์ให้ตรังเองจากหน้าออเดอร์';
+      T.draft = {}; T.note = '';
+      done('สั่งแล้ว ' + r.order.id, 'ให้ส่ง ' + thDay(T.ship) + ' · ต้องถึงร้าน ' + dueText(T.ship) + '\n' + lines.length + ' รายการ รวม ' + fq(total) + ' ชิ้น\n' + who, 'ดูออเดอร์นี้', () => trangGo('detail', r.order.id));
+    });
+  });
+}
+
+/* ทีมตรัง (หรือแอดมินกดแทน): ยืนยันส่ง */
+function renderTrangShip() {
+  const T = S.trang, o = orderOf(T.id);
+  if (!o) { bar('', false); $('app').innerHTML = backLink() + '<div class="center">ไม่พบออเดอร์ ' + esc(T.id) + '</div>'; bindBack(); if (!T.fresh) { T.fresh = true; loadTrang().then(render); } return; }
+  if (!isOpen(o)) return renderTrangClosedForTrang(o);
+  if (!T.sf || T.sf.id !== o.id) {
+    const q = {};
+    o.lines.forEach((l) => { q[l.item] = l.shipped != null ? l.shipped : l.ordered; });
+    T.sf = { id: o.id, q, nim: o.nim.length ? o.nim.slice() : [''], boxes: o.boxes || 1, day: '', note: o.shipNote || '' };
+  }
+  const f = T.sf;
+  const lines = o.lines.filter((l) => l.ordered > 0 || l.shipped > 0);
+  $('app').innerHTML = backLink() +
+    '<div class="card"><div class="ohead"><b style="font-size:18px">' + esc(o.id) + '</b>' + stBadge(o) + (o.test ? '<span class="badge b-late">ทดสอบ</span>' : '') + '</div>' +
+    '<div class="meta" style="margin-top:4px">นัดส่ง ' + esc(thDay(o.shipDate)) + ' · ต้องถึงร้าน ' + esc(thDT(o.due)) + '</div>' +
+    (o.note ? '<div class="warn">ร้านฝาก: ' + esc(o.note) + '</div>' : '') +
+    (o.status === 'ตรังส่งแล้ว' ? '<div class="hint" style="margin-top:8px">ยืนยันส่งไปแล้วเมื่อ ' + esc(thDT(o.shippedAt)) + ' แก้ได้จนกว่าร้านจะรับของ</div>' : '') +
+    '<button class="btn ghost" id="t-slip" style="margin-top:10px">ใบออเดอร์ (พิมพ์ / PDF)</button></div>' +
+    '<div class="card"><div class="step" style="margin-bottom:4px"><span class="n">1</span>ส่งจริงเท่าไร</div><div class="hint">ตั้งต้นเท่าที่ร้านสั่ง ถ้าส่งไม่ครบหรือส่งเกิน แก้ตัวเลขให้ตรงของในกล่อง</div>' +
+    lines.map((l) => {
+      const v = f.q[l.item], diff = v !== l.ordered;
+      return '<div class="row' + (diff ? ' on' : '') + '" data-row="' + esc(l.item) + '">' + pic(l.item, 'thumb') + '<div class="nm">' + esc(l.item) +
+        '<div class="meta">ร้านสั่ง ' + fq(l.ordered) + ' ' + esc(l.unit) + '</div><div class="diff" data-sdiff="' + esc(l.item) + '">' + (diff ? 'ต่างจากที่สั่ง ' + (v > l.ordered ? '+' : '−') + fq(Math.abs(v - l.ordered)) : '') + '</div></div>' +
+        '<div class="mini"><button data-dec="' + esc(l.item) + '" aria-label="ลด">−</button>' +
+        '<input class="num" data-qty="' + esc(l.item) + '" inputmode="numeric" value="' + fq(v) + '" aria-label="ส่งจริง ' + esc(l.item) + '">' +
+        '<button data-inc="' + esc(l.item) + '" aria-label="เพิ่ม">+</button></div></div>';
+    }).join('') + '</div>' +
+    '<div class="card"><div class="step" style="margin-bottom:4px"><span class="n">2</span>เลขพัสดุ NIM Express</div><div class="hint">ส่งหลายบิล กดเพิ่มอีกเลข</div>' +
+    f.nim.map((v, i) => '<input class="search nim" data-nim="' + i + '" autocapitalize="characters" autocomplete="off" placeholder="เลขพัสดุ' + (f.nim.length > 1 ? ' บิลที่ ' + (i + 1) : '') + '" value="' + esc(v) + '" style="margin-top:8px">').join('') +
+    '<button class="link" id="t-addnim">+ เพิ่มอีกเลข</button></div>' +
+    '<div class="card"><div class="step" style="margin-bottom:10px"><span class="n">3</span>กี่กล่อง</div><div class="big-step"><button id="bx-dec" aria-label="ลด">−</button><input id="bx" inputmode="numeric" value="' + f.boxes + '" aria-label="จำนวนกล่อง"><button id="bx-inc" aria-label="เพิ่ม">+</button></div></div>' +
+    '<div class="card"><div class="step" style="margin-bottom:8px"><span class="n">4</span>ส่งวันไหน</div><div class="chips"><button class="chip ' + (!f.day ? 'on' : '') + '" data-sday="">วันนี้</button><button class="chip ' + (f.day === daysAgo(1) ? 'on' : '') + '" data-sday="' + daysAgo(1) + '">เมื่อวาน</button></div>' +
+    '<div class="hint" style="margin-top:8px" id="sdue">ร้านจะรอของถึง ' + esc(dueText(f.day || daysAgo(0))) + '</div></div>' +
+    '<div class="card"><div class="step" style="margin-bottom:0"><span class="n">5</span>ฝากบอกร้าน (ไม่ใส่ก็ได้)</div><textarea id="t-snote" maxlength="300" placeholder="เช่น ชิโอะแป้งหมด ส่งได้ 40">' + esc(f.note) + '</textarea></div>';
+  bindBack();
+  $('t-slip').onclick = () => openUrl(o.slip);
+  bindQtyRows(f.q, 'receive', (name) => {
+    const l = o.lines.find((x) => x.item === name);
+    const v = f.q[name] || 0;
+    if (!(name in f.q)) f.q[name] = 0;
+    const el = document.querySelector('[data-sdiff="' + CSS.escape(name) + '"]');
+    if (el) el.textContent = v !== l.ordered ? 'ต่างจากที่สั่ง ' + (v > l.ordered ? '+' : '−') + fq(Math.abs(v - l.ordered)) : '';
+    const row = document.querySelector('[data-row="' + CSS.escape(name) + '"]');
+    if (row) row.classList.toggle('on', v !== l.ordered);
+    shipBar(o);
+  });
+  document.querySelectorAll('[data-nim]').forEach((el) => el.oninput = () => { f.nim[Number(el.dataset.nim)] = el.value.toUpperCase().replace(/\s+/g, ''); shipBar(o); });
+  $('t-addnim').onclick = () => { f.nim.push(''); renderTrangShip(); const els = document.querySelectorAll('[data-nim]'); els[els.length - 1].focus(); };
+  const setBox = (v) => { f.boxes = Math.max(1, Math.min(99, Math.round(v) || 1)); $('bx').value = f.boxes; shipBar(o); };
+  $('bx-dec').onclick = () => setBox(f.boxes - 1);
+  $('bx-inc').onclick = () => setBox(f.boxes + 1);
+  $('bx').oninput = () => { const v = parseInt($('bx').value, 10); if (v > 0) { f.boxes = Math.min(99, v); shipBar(o); } };
+  document.querySelectorAll('[data-sday]').forEach((b) => b.onclick = () => { f.day = b.dataset.sday; document.querySelectorAll('[data-sday]').forEach((x) => x.classList.toggle('on', x === b)); $('sdue').textContent = 'ร้านจะรอของถึง ' + dueText(f.day || daysAgo(0)); });
+  $('t-snote').oninput = (e) => { f.note = e.target.value; };
+  shipBar(o);
+}
+function validNim(list) { return list.map((x) => String(x || '').toUpperCase().replace(/[^A-Z0-9-]/g, '')).filter((x) => x.length >= 6 && x.length <= 30); }
+function shipBar(o) {
+  const f = S.trang.sf;
+  const nims = validNim(f.nim);
+  if (!nims.length) return bar('ใส่เลขพัสดุ NIM ก่อน', false);
+  const lines = o.lines.filter((l) => l.ordered > 0 || l.shipped > 0).map((l) => ({ item: l.item, qty: Number(f.q[l.item]) || 0, ordered: l.ordered }));
+  const total = lines.reduce((s, l) => s + l.qty, 0);
+  const edit = o.status === 'ตรังส่งแล้ว';
+  bar((edit ? 'บันทึกการแก้ไข' : 'ยืนยันส่งของ') + ' (รวม ' + fq(total) + ' ชิ้น)', true, () => {
+    const diffs = lines.filter((l) => l.qty !== l.ordered).length;
+    sheet('ตรวจก่อนยืนยันส่ง', 'เลขพัสดุ ' + nims.join(', ') + ' · ' + f.boxes + ' กล่อง · ส่ง' + (f.day ? 'เมื่อวาน' : 'วันนี้') + (diffs ? ' · ต่างจากที่สั่ง ' + diffs + ' รายการ' : ' · ครบตามที่สั่ง'),
+      lines.map((l) => [l.item, fq(l.qty) + ' ' + esc(unitOf(l.item) || '') + (l.qty !== l.ordered ? ' <span style="color:var(--orange)">(สั่ง ' + fq(l.ordered) + ')</span>' : '')]), 'ยืนยัน', async () => {
+        const r = await api('trangShip', { id: o.id, lines: lines.map((l) => ({ item: l.item, qty: l.qty })), nim: nims.join(' '), boxes: f.boxes, day: f.day || '', note: f.note || '' });
+        S.trang.sf = null;
+        await loadTrang();
+        done(edit ? 'บันทึกการแก้ไขแล้ว' : 'ยืนยันส่งแล้ว', o.id + ' · ส่ง ' + fq(total) + ' ชิ้น · ' + f.boxes + ' กล่อง\nเลขพัสดุ ' + nims.join(', ') + '\nร้านได้รับแจ้งแล้ว และจะรอของถึง ' + dueText(r.order.shipDay || daysAgo(0)), 'กลับไปหน้าออเดอร์', () => trangGo('list'));
+      });
+  });
+}
+function renderTrangClosedForTrang(o) {
+  bar('', false);
+  const rows = o.lines.map((l) => '<tr><td>' + esc(l.item) + '</td><td class="n">' + fq(l.ordered) + '</td><td class="n">' + (l.shipped == null ? '-' : fq(l.shipped)) + '</td><td class="n' + (l.received != null && l.received !== (l.shipped != null ? l.shipped : l.ordered) ? ' df' : '') + '">' + (l.received == null ? '-' : fq(l.received)) + '</td></tr>').join('');
+  $('app').innerHTML = backLink() + '<div class="card"><div class="ohead"><b style="font-size:18px">' + esc(o.id) + '</b>' + stBadge(o) + '</div><div class="meta" style="margin-top:4px">' + esc(orderMeta(o)) + '</div></div>' +
+    '<div class="card"><table class="tl"><tr><th>ขนม</th><th class="n">สั่ง</th><th class="n">ส่ง</th><th class="n">ร้านนับได้</th></tr>' + rows + '</table></div>';
+  bindBack();
+}
+
+/* ร้าน: นับรับของของออเดอร์ตรัง (ไม่เห็นเลขที่ตรังส่งตอนนับ) */
+function trangIncomingBox() {
+  const T = S.trang;
+  const list = (T.orders || []).filter(isOpen);
+  if (!list.length) return '';
+  return '<div class="cat" style="margin-top:0">ของจากตรังที่กำลังมา</div>' + list.map((o) => '<div class="card trin' + (o.overdue ? ' late' : '') + '"><div class="ohead"><b>' + esc(o.id) + '</b>' + stBadge(o) + (o.test ? '<span class="badge b-late">ทดสอบ</span>' : '') + '</div>' +
+    '<div class="meta">' + esc(orderMeta(o)) + (o.nim.length ? ' · ' + o.boxes + ' กล่อง' : '') + '</div>' +
+    '<button class="btn" data-rcv="' + esc(o.id) + '" style="margin-top:10px">ของถึงแล้ว นับรับของออเดอร์นี้</button></div>').join('') +
+    '<div class="hint" style="margin:-2px 2px 14px">ของจากตรังให้กดที่ออเดอร์ด้านบน ระบบจะเทียบกับที่ตรังส่งและหยุดเตือน · ด้านล่างใช้กับของที่ไม่มีออเดอร์</div>';
+}
+function fillIncoming() {
+  const box = $('trang-in');
+  if (!box) return;
+  box.innerHTML = trangIncomingBox();
+  box.querySelectorAll('[data-rcv]').forEach((b) => b.onclick = () => { S.recv = { id: b.dataset.rcv, c: {}, extra: {}, date: '', showExtra: false }; window.scrollTo(0, 0); render(); });
+}
+function renderTrangReceive() {
+  const R = S.recv, o = orderOf(R.id);
+  if (!o || !isOpen(o)) {
+    bar('', false);
+    $('app').innerHTML = '<div class="center">' + (o ? 'ออเดอร์ ' + esc(o.id) + ' ' + esc(o.status) + 'แล้ว' : 'กำลังโหลดออเดอร์…') + '</div>';
+    if (!o && !S.trang.loading) { S.trang.loading = true; loadTrang().then(() => { S.trang.loading = false; if (orderOf(R.id)) render(); else { S.recv = null; render(); } }); }
+    else if (o) setTimeout(() => { S.recv = null; render(); }, 1500);
+    return;
+  }
+  const lines = o.lines.filter((l) => (l.shipped != null ? l.shipped : l.ordered) > 0);
+  const counted = lines.filter((l) => R.c[l.item] != null).length;
+  const others = S.items.filter((i) => !o.lines.some((l) => l.item === i.name));
+  $('app').innerHTML = '<button class="link" id="r-back" style="padding-left:0">‹ กลับ</button>' +
+    '<div class="card"><div class="ohead"><b style="font-size:18px">ของจากตรัง ' + esc(o.id) + '</b>' + (o.test ? '<span class="badge b-late">ทดสอบ</span>' : '') + '</div>' +
+    '<div class="meta" style="margin-top:4px">' + esc(orderMeta(o)) + (o.nim.length ? ' · NIM ' + esc(o.nim.join(', ')) + ' · ' + o.boxes + ' กล่อง' : '') + '</div>' +
+    '<div class="hint" style="margin-top:8px;font-size:14px">นับของจริงทีละอย่าง พิมพ์จำนวนที่นับได้ ไม่มีให้ใส่ 0 ระบบจะเทียบกับที่ตรังส่งให้เอง</div></div>' +
+    '<div class="card"><div class="step" style="margin-bottom:8px">ของถึงวันไหน</div>' + datePicker('t', R.date) + '</div>' +
+    '<div class="card"><div style="font-weight:600" id="r-done">นับแล้ว ' + counted + ' / ' + lines.length + '</div><div class="progress"><i id="r-bar" style="width:' + Math.round(counted / Math.max(1, lines.length) * 100) + '%"></i></div>' +
+    lines.map((l) => {
+      const v = R.c[l.item];
+      return '<div class="row' + (v != null ? ' okrow' : '') + '" data-row="' + esc(l.item) + '">' + pic(l.item, 'thumb') + '<div class="nm">' + esc(l.item) + '<div class="meta">' + esc(l.unit) + (l.unit === 'ปอนด์' ? ' (ทั้งก้อน)' : '') + '</div></div>' +
+        '<div class="mini"><button data-rdec="' + esc(l.item) + '" aria-label="ลด">−</button>' +
+        '<input class="num" data-rq="' + esc(l.item) + '" inputmode="numeric" value="' + (v != null ? fq(v) : '') + '" placeholder="-" aria-label="นับได้ ' + esc(l.item) + '">' +
+        '<button data-rinc="' + esc(l.item) + '" aria-label="เพิ่ม">+</button></div></div>';
+    }).join('') + '</div>' +
+    '<button class="link" id="r-extra">' + (R.showExtra ? '− ซ่อนขนมอื่น' : '+ มีขนมอื่นที่ไม่อยู่ในออเดอร์ติดมา') + '</button>' +
+    (R.showExtra ? '<div class="card" id="r-extra-box">' + others.map((i) => '<div class="row' + (R.extra[i.name] ? ' on' : '') + '" data-row="' + esc(i.name) + '">' + pic(i.name, 'thumb') + '<div class="nm">' + esc(i.name) + '<div class="meta">' + esc(i.unit) + '</div></div>' +
+      '<div class="mini"><button data-dec="' + esc(i.name) + '" aria-label="ลด">−</button><input class="num" data-qty="' + esc(i.name) + '" inputmode="numeric" value="' + (R.extra[i.name] ? fq(R.extra[i.name]) : '') + '" placeholder="0" aria-label="จำนวน ' + esc(i.name) + '"><button data-inc="' + esc(i.name) + '" aria-label="เพิ่ม">+</button></div></div>').join('') + '</div>' : '');
+  $('r-back').onclick = () => { S.recv = null; render(); };
+  $('r-extra').onclick = () => { R.showExtra = !R.showExtra; renderTrangReceive(); };
+  bindDate('t', (v) => { R.date = v; }, renderTrangReceive);
+  const setC = (name, v, typing) => {
+    const st = stepFor('receive', name);
+    if (v === null) delete R.c[name]; else R.c[name] = Math.max(0, Math.round(v / st) * st);
+    const el = document.querySelector('[data-rq="' + CSS.escape(name) + '"]');
+    if (el && !typing) el.value = R.c[name] != null ? fq(R.c[name]) : '';
+    document.querySelector('[data-row="' + CSS.escape(name) + '"]').classList.toggle('okrow', R.c[name] != null);
+    const n = lines.filter((l) => R.c[l.item] != null).length;
+    $('r-done').textContent = 'นับแล้ว ' + n + ' / ' + lines.length;
+    $('r-bar').style.width = Math.round(n / Math.max(1, lines.length) * 100) + '%';
+    recvBar(o, lines);
+  };
+  document.querySelectorAll('[data-rinc]').forEach((b) => b.onclick = () => setC(b.dataset.rinc, (R.c[b.dataset.rinc] || 0) + stepFor('receive', b.dataset.rinc)));
+  document.querySelectorAll('[data-rdec]').forEach((b) => b.onclick = () => setC(b.dataset.rdec, Math.max(0, (R.c[b.dataset.rdec] || 0) - stepFor('receive', b.dataset.rdec))));
+  document.querySelectorAll('[data-rq]').forEach((el) => { el.oninput = () => { const t = el.value.trim(); setC(el.dataset.rq, t === '' ? null : (parseFloat(t) || 0), true); }; el.onfocus = () => el.select(); });
+  if ($('r-extra-box')) bindQtyRows(R.extra, 'receive', () => recvBar(o, lines), $('r-extra-box'));
+  recvBar(o, lines);
+}
+function recvBar(o, lines) {
+  const R = S.recv;
+  const left = lines.filter((l) => R.c[l.item] == null).length;
+  if (left) return bar('นับให้ครบก่อน (เหลือ ' + left + ' รายการ)', false);
+  const all = lines.map((l) => ({ item: l.item, qty: R.c[l.item] })).concat(Object.keys(R.extra).filter((k) => R.extra[k] > 0).map((k) => ({ item: k, qty: R.extra[k] })));
+  const total = all.reduce((s, l) => s + l.qty, 0);
+  bar('ตรวจและยืนยันรับของ (รวม ' + fq(total) + ')', true, () => {
+    sheet('ตรวจก่อนยืนยันรับของ', o.id + ' · ของถึง' + dayLabel(R.date) + ' · รวม ' + fq(total) + ' ชิ้น', all.map((l) => [l.item, fq(l.qty) + ' ' + esc(unitOf(l.item))]), 'ยืนยันรับของ', async () => {
+      const r = await api('trangReceive', { id: o.id, lines: all, date: R.date || '' });
+      S.recv = null;
+      S.trang.fresh = false;
+      await loadTrang();
+      recvResult(r);
+    });
+  });
+}
+function recvResult(r) {
+  bar('', false);
+  window.scrollTo(0, 0);
+  const o = r.order, diffs = r.diffs || [];
+  const ok = !diffs.length;
+  $('app').innerHTML = '<div class="card done"><div class="tick"' + (ok ? '' : ' style="background:var(--orange-soft);color:var(--orange)"') + '><svg viewBox="0 0 24 24">' + (ok ? '<path d="M5 12.5l4.5 4.5L19 7.5"/>' : '<path d="M12 7v6M12 17h.01"/>') + '</svg></div>' +
+    '<h2 style="margin:0 0 6px">' + (ok ? 'รับของแล้ว ครบตรง' : 'รับของแล้ว ไม่ตรง ' + diffs.length + ' รายการ') + '</h2>' +
+    '<div class="hint" style="font-size:15px">' + esc(o.id) + ' · นับได้รวม ' + fq(sumQ(o.lines, 'received')) + ' ชิ้น · ' + (o.late > 0 ? 'ช้า ' + o.late + ' ชม.' : 'ตรงเวลา') + (o.test ? ' · ทดสอบ (ไม่แตะสต็อก)' : ' · เพิ่มสต็อกแล้ว') + '</div>' +
+    (ok ? '' : '<table class="tl" style="margin-top:14px;text-align:left"><tr><th>ขนม</th><th class="n">' + esc(r.compared) + '</th><th class="n">นับได้</th></tr>' +
+      diffs.map((d) => '<tr><td>' + esc(d.item) + '</td><td class="n">' + fq(d.base) + '</td><td class="n df">' + fq(d.got) + ' (' + (d.got > d.base ? 'เกิน ' : 'ขาด ') + fq(Math.abs(d.got - d.base)) + ')</td></tr>').join('') + '</table>' +
+      '<div class="hint" style="margin-top:10px">แจ้งแอดมินและทีมตรังทาง LINE แล้ว</div>') +
+    '<div style="margin-top:20px;display:grid;gap:10px"><button class="btn" id="again">เสร็จ</button></div></div>';
+  $('again').onclick = () => { render(); };
+}
+
 /* ---------- ทั่วไป ---------- */
 function done(title, detail, againLabel, again) {
   bar('', false);
@@ -647,16 +1092,23 @@ function pending(me) {
   $('tabs').hidden = true;
   bar('', false);
   $('app').innerHTML = '<div class="card done"><h2 style="margin:0 0 8px">' + (me.status === 'ระงับ' ? 'บัญชีนี้ถูกระงับ' : 'ส่งคำขอใช้งานแล้ว') + '</h2>' +
-    '<div class="hint" style="font-size:15px">ชื่อ LINE: ' + esc(me.name || '') + '<br>' + (me.status === 'ระงับ' ? 'ติดต่อพี่ที่ดูแลร้าน' : 'รอพี่อนุมัติก่อน อนุมัติแล้วกดเมนูนี้อีกครั้งได้เลย') + '</div></div>';
+    '<div class="hint" style="font-size:15px">ชื่อ LINE: ' + esc(me.name || '') + '<br>' + (me.status === 'ระงับ' ? 'ติดต่อพี่ที่ดูแลร้าน' : 'รอพี่อนุมัติก่อน อนุมัติแล้วกดเมนูนี้อีกครั้งได้เลย') + '</div>' +
+    (me.status === 'ระงับ' ? '' : '<div class="hint" style="font-size:14px;margin-top:14px">ระหว่างรอ กดเพิ่มเพื่อน Didough Stock ไว้ จะได้รับแจ้งเตือนทาง LINE</div><a class="btn" href="' + ADD_FRIEND + '" style="margin-top:10px;display:flex;align-items:center;justify-content:center;text-decoration:none">เพิ่มเพื่อน Didough Stock</a>') + '</div>';
 }
 function showApp() {
   $('who').textContent = S.name;
   $('who').hidden = !S.name;
-  $('tabs').hidden = false;
+  $('tabs').hidden = isTrang();
+  document.body.classList.toggle('nonav', isTrang());
+  document.querySelector('nav.tabs [data-page="trang"]').hidden = !isAdmin();
+  $('tabs').classList.toggle('six', isAdmin());
   render();
 }
 
-document.querySelectorAll('nav.tabs button').forEach((b) => b.onclick = () => setPage(b.dataset.page));
+document.querySelectorAll('nav.tabs button').forEach((b) => b.onclick = () => {
+  if (b.dataset.page === 'trang') { S.trang.view = 'list'; S.trang.fresh = false; }
+  setPage(b.dataset.page);
+});
 $('app').addEventListener('input', () => { S.touched = true; });
 $('app').addEventListener('click', (e) => { if (e.target.closest('button,input')) S.touched = true; });
 
@@ -675,8 +1127,9 @@ function loadLiff() {
   S.page = pageFromUrl();
   // 1) โชว์จากข้อมูลที่จำไว้ในเครื่องทันที
   const cache = loadCache();
+  const cachedRole = cache ? cache.role || '' : '';
   if (cache && cache.items && cache.items.length) {
-    S.items = cache.items; S.people = cache.people || []; S.name = cache.name || ''; S.img = cache.img || {}; S.history = cache.history || null;
+    S.items = cache.items; S.people = cache.people || []; S.name = cache.name || ''; S.role = cache.role || ''; S.img = cache.img || {}; S.history = cache.history || null;
     showApp();
   }
   fetch('images.json', { cache: 'no-cache' }).then((r) => r.json()).then((m) => { S.img = m || {}; saveCache(); }).catch(() => {});
@@ -690,11 +1143,12 @@ function loadLiff() {
     const me = await api('items');
     if (me.status !== 'อนุมัติ') { pending(me); return; }
     const first = !S.name && !S.items.length;
+    const roleChanged = (cachedRole || '') !== (S.role || '');
     S.name = me.name || '';
     saveCache();
-    if (first || !S.touched) showApp();
+    if (first || !S.touched || roleChanged) showApp();
     else { $('who').textContent = S.name; $('who').hidden = !S.name; }
-    loadHistory();
+    if (!isTrang()) loadHistory();
   } catch (e) {
     if (S.items.length) { toast('ต่อระบบไม่สำเร็จ ตัวเลขอาจไม่ล่าสุด'); return; }
     $('lead').textContent = '';
