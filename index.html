@@ -746,7 +746,7 @@ function renderTrangList() {
   let head = '';
   if (isTrang()) head = '<div class="hint" style="font-size:15px;margin:0 2px 12px">ส่งของแล้วกดที่ออเดอร์ ใส่จำนวนที่ส่งจริงกับเลขพัสดุ ร้านจะได้ตามของถูก</div>';
   if (isAdmin() && T.info) {
-    if (T.info.test) head += '<div class="warn" style="margin:0 0 12px"><b>โหมดทดสอบ</b> ข้อความทุกอย่างของระบบตรังส่งหา Ramin คนเดียว ออเดอร์ทดสอบไม่แตะสต็อก</div>';
+    if (T.info.test) head += '<div class="warn" style="margin:0 0 12px"><b>โหมดทดสอบ</b> ข้อความ LINE ของระบบตรังส่งหาเฉพาะคนที่ร่วมทดสอบ (' + T.info.test + ' คน) ออเดอร์ทดสอบไม่แตะสต็อก</div>';
     if (!T.info.trangTeam) head += '<div class="warn" style="margin:0 0 12px"><b>ยังไม่มีทีมตรังในระบบ</b> ส่งลิงก์ให้ทีมตรังกดเข้าแล้วกดเพิ่มเพื่อน จากนั้นตั้ง หน้าที่ = ทีมตรัง และ สถานะ = อนุมัติ ในแท็บ ผู้ใช้' +
       '<button class="btn ghost" id="cplink" style="margin-top:10px">คัดลอกลิงก์ให้ทีมตรัง</button></div>';
   }
@@ -884,7 +884,7 @@ function newBar() {
       S.trang.fresh = false;
       await loadTrang();
       const s = r.sent || {};
-      const who = s.test ? 'โหมดทดสอบ: ส่ง LINE หา Ramin คนเดียว' : s.to ? 'ส่ง LINE ถึงทีมตรังแล้ว ' + s.to + ' คน' : 'ยังไม่ได้ส่ง LINE (ยังไม่มีทีมตรังในระบบ) ส่งลิงก์ใบออเดอร์ให้ตรังเองจากหน้าออเดอร์';
+      const who = s.test ? 'โหมดทดสอบ: ส่ง LINE หาคนที่ร่วมทดสอบ ' + s.to + ' คน' : s.to ? 'ส่ง LINE ถึงทีมตรังแล้ว ' + s.to + ' คน' : 'ยังไม่ได้ส่ง LINE (ยังไม่มีทีมตรังในระบบ) ส่งลิงก์ใบออเดอร์ให้ตรังเองจากหน้าออเดอร์';
       T.draft = {}; T.note = '';
       done('สั่งแล้ว ' + r.order.id, 'ให้ส่ง ' + thDay(T.ship) + ' · ต้องถึงร้าน ' + dueText(T.ship) + '\n' + lines.length + ' รายการ รวม ' + fq(total) + ' ชิ้น\n' + who, 'ดูออเดอร์นี้', () => trangGo('detail', r.order.id));
     });
