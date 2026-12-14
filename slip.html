@@ -23,7 +23,7 @@
   .to { color: var(--muted); margin-top: 2px; }
   .no { text-align: right; }
   .no .lbl { color: var(--muted); font-size: 13px; }
-  .no b { font: 600 22px 'Kanit', sans-serif; display: block; }
+  .no b { font: 600 22px 'Kanit', sans-serif; display: block; white-space: nowrap; }
   .st { display: inline-block; margin-top: 4px; font-size: 13px; font-weight: 700; padding: 2px 10px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); }
   .meta { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 18px; margin: 18px 0 20px; }
   .meta div span { display: block; color: var(--muted); font-size: 13px; }
@@ -49,6 +49,8 @@
     .page { padding: 22px 16px; margin: 10px 8px 30px; }
     .meta { grid-template-columns: 1fr 1fr; }
     h1 { font-size: 24px; }
+    .brand { font-size: 11px; }
+    .no b { font-size: 18px; }
     td { font-size: 15px; padding: 9px 4px; } td.q { font-size: 18px; } td.box { width: 64px; }
     th { padding: 8px 4px; }
     .hide-sm { display: none; }
