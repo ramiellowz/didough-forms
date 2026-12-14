@@ -795,6 +795,8 @@ function renderTrangDetail() {
     '<button class="btn ghost" id="t-slip">ใบออเดอร์ (พิมพ์ / PDF)</button>' +
     (isAdmin() ? '<button class="btn ghost" id="t-copy">คัดลอกลิงก์ใบออเดอร์</button>' : '') +
     (isAdmin() && isOpen(o) ? '<button class="btn ghost" id="t-ship">' + (o.status === 'ตรังส่งแล้ว' ? 'แก้ข้อมูลส่งแทนตรัง' : 'ยืนยันส่งแทนตรัง') + '</button>' : '') +
+    (isAdmin() && o.test && isOpen(o) ? '<button class="btn ghost" id="t-nag">ลองข้อความเตือนตอนนี้</button>' +
+      '<div class="hint" style="margin:-4px 2px 0">มีเฉพาะออเดอร์ทดสอบ กดแล้วได้ข้อความเตือนใน LINE ทันที ไม่ต้องรอเลยเวลา</div>' : '') +
     (isAdmin() && o.status === 'รอตรังส่ง' ? '<button class="btn ghost" id="t-cancel" style="color:var(--red)">ยกเลิกออเดอร์</button>' : '') +
     '</div>';
   bindBack();
@@ -804,6 +806,15 @@ function renderTrangDetail() {
   on('t-slip', () => openUrl(o.slip));
   on('t-copy', () => copyText(o.slip, 'คัดลอกลิงก์ใบออเดอร์แล้ว'));
   on('t-ship', () => trangGo('ship', o.id));
+  on('t-nag', async () => {
+    const b = $('t-nag');
+    b.disabled = true; b.textContent = 'กำลังส่ง...';
+    try {
+      const j = await api('trangNagNow', { id: o.id });
+      toast('ส่งข้อความเตือนแล้ว ' + ((j.sent && j.sent.to) || 0) + ' คน ดูใน LINE');
+    } catch (e) { toast(e.message); }
+    b.disabled = false; b.textContent = 'ลองข้อความเตือนตอนนี้';
+  });
   on('t-cancel', () => sheet('ยกเลิก ' + o.id + '?', 'ระบบจะแจ้งทีมตรังว่าไม่ต้องส่ง', [], 'ยกเลิกออเดอร์', async () => {
     await api('trangCancel', { id: o.id });
     await loadTrang();
